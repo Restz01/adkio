@@ -1,0 +1,52 @@
+<# --><!doctype html>
+<html lang="th"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ADKIO</title>
+<style>
+/* font-size 0 hides the first characters of this file, which are there for PowerShell */
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center; font-size: 0; color: #f6f6f6; font-family: "Leelawadee UI", "Noto Sans Thai", "Segoe UI", system-ui, sans-serif;
+  background: radial-gradient(60% 50% at 15% 10%, #4a4c4f, transparent), radial-gradient(55% 55% at 90% 85%, #2f3133, transparent), #070707; }
+main { box-sizing: border-box; width: min(600px, calc(100vw - 32px)); margin: 24px 0; padding: 32px 28px; border-radius: 24px; font-size: 16px; line-height: 1.7; background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.24); }
+h1 { margin: 0; font-size: 32px; line-height: 1.2; } .sub { margin: 4px 0 20px; color: rgba(255,255,255,.8); }
+ol { margin: 0; padding-left: 22px; } li { margin: 10px 0; }
+code { display: block; margin: 10px 0; padding: 14px 16px; border-radius: 12px; font: 15px/1.5 Consolas, monospace; background: rgba(0,0,0,.5); border: 1px solid rgba(255,255,255,.2); overflow-wrap: anywhere; user-select: all; }
+button { font: inherit; font-weight: 600; padding: 9px 22px; border: 0; border-radius: 99px; background: #3ddc6e; color: #06240f; cursor: pointer; } button:focus-visible, a:focus-visible { outline: 3px solid #3ddc6e; outline-offset: 3px; }
+a { color: #8be6a3; }
+</style></head><body><main>
+<h1>ADKIO</h1><p class="sub">ปรับ Windows ให้เล่นเกมลื่นขึ้น</p>
+<ol>
+<li>คลิกขวาที่ปุ่ม Start แล้วเลือก <b>Windows PowerShell</b> หรือ <b>Terminal</b></li>
+<li>คัดลอกคำสั่งนี้ไปวาง แล้วกด Enter<code id="c">irm https://restz01.github.io/adkio | iex</code><button type="button" onclick="navigator.clipboard.writeText(document.getElementById('c').textContent).then(()=>{this.textContent='คัดลอกแล้ว ✓'})">คัดลอกคำสั่ง</button></li>
+<li>ถ้า Windows ถามสิทธิ์ ให้กด <b>Yes</b> แล้วใส่รหัสแอดมินในโปรแกรม</li>
+</ol>
+<p class="sub" style="margin:20px 0 0">ติดปัญหา หรือขอรหัส: <a href="https://discord.gg/3JqPsfT2wr">Discord ร้าน</a></p>
+</main></body></html><!-- #>
+# ADKIO launcher: downloads ADKIO.exe once, checks it is the exact published file, opens it, then clears its own trace.
+& {
+  $ErrorActionPreference = 'Stop'; $ProgressPreference = 'SilentlyContinue'
+  $base = 'https://restz01.github.io/adkio'
+  $hash = '4EE559EDE8F48F57ECBEE98CA4A435E61B4CD11EA2F7913B27B91DB8B8D47B56'
+  $dir = Join-Path $env:LOCALAPPDATA 'ADKIO\app'
+  $exe = Join-Path $dir 'ADKIO.exe'
+  $new = "$exe.download"
+  try {
+    if (-not [Environment]::Is64BitOperatingSystem) { throw 'ADKIO needs 64-bit Windows.' }
+    if (-not (Test-Path -LiteralPath $exe) -or (Get-FileHash -LiteralPath $exe).Hash -ne $hash) {
+      Write-Host 'ADKIO: downloading...' -ForegroundColor Gray
+      [void][IO.Directory]::CreateDirectory($dir)
+      [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+      try { Invoke-WebRequest "$base/ADKIO.exe" -OutFile $new -UseBasicParsing } catch { throw "Download failed. Check the internet connection. ($($_.Exception.Message))" }
+      if ((Get-FileHash -LiteralPath $new).Hash -ne $hash) { throw 'The downloaded file is not the published one, so it was not opened. Try again in 10 minutes.' }
+      try { Move-Item -LiteralPath $new -Destination $exe -Force } catch { throw 'An older ADKIO is still open. Close it and run the command again.' }
+    }
+    Write-Host 'ADKIO: opening...' -ForegroundColor Green
+    try { Start-Process -FilePath $exe } catch { throw "Windows did not open ADKIO. Press Yes when it asks for permission. ($($_.Exception.Message))" }
+  } catch {
+    if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Force }
+    Write-Host "ADKIO: $($_.Exception.Message)" -ForegroundColor Red
+  }
+  # ล้างร่องรอยคำสั่งเปิดนี้ (กันลูกค้าตามรอยลิงก์)
+  try { Set-PSReadLineOption -HistorySaveStyle SaveNothing -ErrorAction SilentlyContinue } catch { }
+  try { Clear-History -ErrorAction SilentlyContinue } catch { }
+  try { [Microsoft.PowerShell.PSConsoleReadLine]::ClearHistory() } catch { }
+  try { $hf = (Get-PSReadLineOption).HistorySavePath; if ($hf -and (Test-Path $hf)) { @(Get-Content $hf | Where-Object { $_ -notmatch 'github.io/adkio' -and $_ -notmatch '\| *iex' }) | Set-Content $hf } } catch { }
+}
+<# --> #>
